@@ -1,157 +1,65 @@
 <div align="center">
   <img src="res/logo.png" width="300" alt="ClawChips logo" />
-
-  <h1 align="center"><strong style="color:rgb(202, 31, 31);">ClawChips</strong></h1>
-
-**ClawChips**: An open source solution for deploying and optimizing OpenClaw on edge devices
+  <h1>ClawChips</h1>
+**ClawChips**: An open-source solution optimized for deploying agents on edge devices.
 
 **English | [中文](./README_ZH.md)**
-
 </div>
 
----
+ClawChips is an open-source reference solution for deploying and optimizing agents on Rockchip devices. It currently provides an on-device LLM gateway that can serve as an LLM provider for various agent harness frameworks, optimizing the latency and execution performance of on-device models.
 
-**Note**: The current release is a technical preview and is still being optimized and iterated.
+## Highlights
 
-## About ClawChips
+- **OpenAI-compatible API:** Supports Chat Completions, model discovery, JSON responses, and SSE streaming.
+- **Designed for agent workloads:** Supports thinking, tool results, parallel tool calls, ToolCall correction, and optional XGrammar-constrained generation.
+- **On-device model inference:** Directly integrates RKNN3 Toolkit Lite, with support for RK1820/RK1828 deployments and models such as Qwen3, Qwen3.5, and Gemma4.
+- **Complete runtime capabilities:** Provides request queueing, KV-Cache persistence, health checks, logging, configuration management, and a built-in WebUI.
 
-ClawChips is an open source reference solution for deploying and optimizing OpenClaw on edge devices. It provides a series of edge-side algorithm SKILLs; ModelHub, an edge algorithm scheduling service; an intelligent edge-cloud routing gateway; a visual Dashboard; and more to improve the experience of using OpenClaw on edge platforms.
+## RKClawServer architecture
 
-| Feature | Description |
+<p align="center">
+  <img src="res/rkclawserver-architecture.png" width="1000" alt="RKClawServer architecture: Agent Harness, server modules, and RKNN Backend" />
+</p>
+
+The Agent Harness can use RKClawServer like any OpenAI-compatible model provider. RKClawServer also exposes `GET /v1/models`, `GET /healthz`, and `GET /readyz`; its management UI is available at `http://<device-ip>:8081/webui/` when enabled.
+
+## Repository contents
+
+- [`RKClawServer/`](./RKClawServer/README.md): RKClawServer source code.
+- [`Rockchip_RK1820_RK1828_User_Guide_ClawChips_EN.md`](./docs/Rockchip_RK1820_RK1828_User_Guide_ClawChips_EN.md): complete English V0.7.0 installation, configuration, usage, and troubleshooting guide.
+- [`release-manifest.yaml`](./release-manifest.yaml): pinned upstream commits and SHA256 checksums for prebuilt libraries.
+
+The Agent Harness, models, RKNN3 Toolkit Lite, and board-side algorithm resources deployed under `/userdata/skills` are provided in the offline product release package and are not included in this Git source repository.
+
+## Installation guide
+
+ClawChips 0.7.0 supports three installation methods:
+
+- **Flash firmware:** Use a complete system image for initial deployment.
+- **App Portal:** Visit `http://<device-ip>:18090`, then install and start ClawChips from the application list.
+- **Manual deployment:** Deploy RKClawServer and the Agent Harness separately for development and custom integration.
+
+For complete environment requirements, installation, configuration, verification, and troubleshooting instructions, see the [ClawChips User Guide](./docs/Rockchip_RK1820_RK1828_User_Guide_ClawChips_EN.md).
+
+## Versions
+
+| Component | Version |
 | --- | --- |
-| **SKILLS** | A set of built-in edge algorithm SKILLs delivering localized speech, vision, knowledge-base, and related capabilities. |
-| **ModelHub** | A gateway for managing and scheduling algorithm models so SKILLs can easily connect to algorithm services. |
-| **Edge-Cloud Intelligent Routing (Experimental)** | Intelligently identifies task complexity and automatically dispatches requests between local and cloud models to save token usage; supports memory-based routing to continuously improve routing decisions. |
-| **Dashboard** | Provides routing statistics, runtime configuration, feedback labeling, and memory inspection. |
+| ClawChips | 0.7.0 |
+| RKClawServer | 0.3.2 (`v0.3.2-source.1`) |
 
----
+Exact commits and SHA256 checksums are recorded in [`release-manifest.yaml`](./release-manifest.yaml).
 
-## SKILLS
+## Join us — developers, explore countless possibilities together
 
-The [skills](./skills/README.md) directory includes a series of SKILLs for edge chip platform capabilities; they are continuously being adapted, expanded, and refined. Developer contributions are welcome.
+To support efficient development and innovation, we are launching a dedicated co-creation support program.
 
-The following Skill application examples cover ASR (speech recognition), TTS (speech synthesis), and VLM (vision-language model) algorithm services deployed via ModelHub, and can be used as references for further development.
+Scan the QR code below to apply for a complimentary loan of an RK3588 + RK1828 development kit. Based on the quality and suitability of each application, we will offer enterprises and developers a one-month trial so they can experience the full capabilities of ClawChips more easily and refine high-quality skills.
 
-| Skill | Directory | Function | Typical Use |
-|---|---|---|---|
-| `rk-asr` | `rk-asr/` | Transcribes audio files to text. | Speech-to-text, audio transcription, or retrieving speech recognition results. |
-| `rk-tts` | `rk-tts/` | Converts text to audio. | Text-to-speech, audio generation, or reading text aloud on the device. |
-| `rk-vl` | `rk-vl/` | Performs natural-language target detection on images using a VLM, with support for continuous camera monitoring and alerts. | Detecting and monitoring naturally described targets such as parcels and deliveries, or falls by seniors, from images or cameras. |
-| `rk-rag` | `rk-rag/` | Builds and queries a knowledge base. | Importing documents into a local vector database and performing retrieval QA on specified knowledge bases. |
-| `rk-meeting-watcher` | `rk-meeting-watcher/` | Listens to meeting audio in real time, transcribes it with ASR, matches configured keywords, and sends alerts when keywords are hit. | Monitoring important meeting keywords and receiving timely notifications. |
-
-## ModelHub
-
-ModelHub is ClawChips' local model service scheduling gateway for RK edge chips. It is used to manage algorithm model services available on the board and provide a stable invocation entry point for SKILLs, OpenClaw plugins, and other local applications.
-
-It sits between application logic and concrete model services, handling task queues, model service startup, health checks, request forwarding, and result queries based on device resources and service status. Upper-layer SKILLs do not need to care whether a model has started, whether the device is busy, or how service ports are allocated. They only need to submit tasks through a unified API.
-
-ModelHub supports:
-
-- Describing RK3588, RK1820/RK1828, and other devices and their model services with YAML
-- Scheduling tasks based on device concurrency and model VRAM / memory usage to avoid resource contention from multiple heavy models
-- Automatically running model service start, stop, and health-check commands
-- Forwarding HTTP requests to target model services, compatible with OpenAI-style local model APIs
-
-A typical invocation chain is shown below:
-
-```text
-┌─────────────────────┐     ┌─────────────────────┐
-│        SKILL        │     │   OpenClaw Plugin   │
-└──────────┬──────────┘     └──────────┬──────────┘
-           │                           │
-           └─────────────┬─────────────┘
-                         │
-                         ▼
-                ┌─────────────────┐
-                │    ModelHub     │
-                │ Scheduler / API │
-                └────────┬────────┘
-                         │
-       ┌─────────────────┼─────────────────┬─────────────────┐
-       │                 │                 │                 │
-       ▼                 ▼                 ▼                 ▼
-┌─────────────┐   ┌─────────────┐   ┌─────────────┐   ┌─────────────┐
-│     ASR     │   │     TTS     │   │     VLM     │   │  Embedding  │
-└─────────────┘   └─────────────┘   └─────────────┘   └─────────────┘
-```
-
-**Notes**
-
-- For more installation, configuration, and client invocation examples, see [model_hub_py](./model_hub_py/README.md).
-- Built-in ASR, TTS, VLM, and related algorithm models are included in ClawChips firmware; see [ClawChips_Quick_Start](./ClawChips_Quick_Start.md) for environment setup.
-
-## Edge-Cloud Routing (Experimental)
-
-The ClawChips plugin includes a locally running intelligent routing gateway that sits between OpenClaw and multiple model backends.
-
-- Intelligently detects task complexity and routes task requests between local and cloud via the local intelligent router
-- Supports memory-assisted routing for continuously improved routing decisions
-- Includes a dashboard configuration interface
-
-```text
-┌─────────────────┐     ┌──────────────────────┐               ┌─────────────────────────┐
-│    Channels     │────▶│       OpenClaw       │──────────────▶│          CLOUD          │
-│                 │     │     Gateway/App      │────────┐      │ ┌─────────────────────┐ │
-└─────────────────┘     └──────────────────────┘        │      │ │        Qwen         │ │
-                               │      ▲                 │      │ └─────────────────────┘ │
-                               │      │                 │      │ ┌─────────────────────┐ │
-                               │      │                 │      │ │        Kimi         │ │
-                               ▼      │                 │      │ └─────────────────────┘ │
-                        ┌─────────────────────┐         │      │ ┌─────────────────────┐ │
-                        │      ClawChips      │         │      │ │         GLM         │ │
-                        │     LocalRouter     │         │      │ └─────────────────────┘ │
-                        └─────────────────────┘         │      │ ┌─────────────────────┐ │
-                                                        │      │ │    OpenAI / More    │ │
-                                                        │      │ └─────────────────────┘ │
-                                                        │      └─────────────────────────┘
-                                                        │
-                                                        │      ┌─────────────────────────┐
-                                                        └─────▶│          LOCAL          │
-                                                               │      RKLLM Server       │
-                                                               └─────────────────────────┘
-```
-
-For more installation, configuration, and usage examples, see [clawchips-plugin](./clawchips-plugin/README.md).
-
-**Note**: Using a local LLM as an OpenClaw provider is still experimental and intended for evaluation only.
-
----
-
-## Dashboard Features
-
-The gateway provides a Dashboard for convenient backend configuration and statistics viewing. A demo is shown below:
-
-![Dashboard Preview](res/dashboard.gif)
-
----
-
-## Installation Guide
-
-### Requirements
-
-- RK3588+RK1828 Debian/Ubuntu operating system
-
-### Quick Start
-
-For the full development board environment setup and installation process, see *[ClawChips_Quick_Start](./ClawChips_Quick_Start.md)*.
-
-## Join us, developers: explore countless possibilities together
-
-To fully support efficient development and innovation, we offer a dedicated co-creation support program. Scan the QR code below to apply for complimentary loan of an RK3588 + RK1828 development kit. Based on your submission quality and fit, we will offer enterprises and developers a one-month hands-on kit experience so you can more easily explore the full capabilities of ClawChips and refine high-quality skills.
-
-![Registration QR code](res/baoming.png)
-
-## Reference Projects
-
-- [OpenClaw](https://github.com/openclaw/openclaw)
-- [EdgeClaw](https://github.com/OpenBMB/EdgeClaw)
-- [UncommonRoute](https://github.com/CommonstackAI/UncommonRoute)
-- [ClawRouter](https://github.com/BlockRunAI/ClawRouter)
-- [LLMRouter](https://github.com/ulab-uiuc/LLMRouter)
-
----
+<p align="center">
+  <img src="res/baoming.png" width="240" alt="Development kit registration QR code" />
+</p>
 
 ## License
 
-MIT
+ClawChips and RKClawServer are licensed under the MIT License. Third-party source code and libraries distributed with this repository retain their respective upstream licenses; see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for details.

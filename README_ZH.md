@@ -1,156 +1,65 @@
 <div align="center">
   <img src="res/logo.png" width="300" alt="ClawChips logo" />
-
-  <h1 align="center"><strong style="color:rgb(202, 31, 31);">ClawChips</strong></h1>
-
-**ClawChips**: 面向端侧部署优化OpenClaw的开源解决方案
+  <h1>ClawChips</h1>
+**ClawChips**: 面向端侧部署优化Agent的开源解决方案。
 
 **[English](./README.md) | 中文**
-
 </div>
 
----
+ClawChips开源项目是一套面向RK芯片端侧部署和优化Agent的开源参考解决方案。当前提供了端侧LLM模型网关能够作为LLM provider接入各个agent harness框架，优化端侧模型的延迟和执行效果。
 
-**说明**：当前版本为技术预览版，还在不断迭代更新优化体验。
+## 核心特性
 
-## 关于 ClawChips
+- **OpenAI 兼容接口**：支持 Chat Completions、模型查询、JSON 响应和 SSE 流式输出。
+- **面向 Agent 场景**：支持 thinking、tool results、并行 tool calls、ToolCall 纠错，以及可选的 XGrammar 约束生成。
+- **端侧模型推理**：直接集成 RKNN3 Toolkit Lite，支持 RK1820/RK1828 部署，支持Qwen3/Qwen3.5/Gemma4等模型。
+- **完整运行能力**：提供请求排队、KV-Cache 持久化、健康检查、日志、配置管理和内置 WebUI。
 
-ClawChips开源项目是一套面向端侧部署和优化OpenClaw的开源参考解决方案。提供了一系列端侧算法SKILL，ModelHub端侧算法调度服务，智能端云路由网关，可视化Dashboard等功能，优化在端侧平台使用OpenClaw的体验。
+## RKClawServer 架构
 
-| 功能 | 说明 |
-| --- | --- |
-| **SKILLS** |  内置一系列端侧算法SKILL，提供本地化的语音、视觉、知识库等能力 |
-| **ModelHub** | 管理和调度算法模型的网关，方便SKILL接入调用算法服务 |
-| **端云智能路由（实验）** | 智能识别任务复杂度，在本地模型与云端模型之间自动分发请求，节省Token用量；支持记忆路由，持续优化路由决策 |
-| **Dashboard** | 提供路由统计、运行时配置、反馈标注和记忆查看等功能。 |
+<p align="center">
+  <img src="res/rkclawserver-architecture.png" width="1000" alt="RKClawServer 架构：Agent Harness、服务模块与 RKNN Backend" />
+</p>
 
----
+Agent Harness 可将 RKClawServer 作为标准 OpenAI 兼容模型服务使用。RKClawServer 还提供 `GET /v1/models`、`GET /healthz` 和 `GET /readyz`；启用管理界面后，可通过 `http://<设备 IP>:8081/webui/` 访问。
 
-## SKILLS
+## 仓库内容
 
-在[skills](./skills/README_ZH.md)目录内置一系列端侧芯片平台能力的SKILL，在持续不断适配更新丰富，欢迎各位开发者提交分享。
+- [`RKClawServer/`](./RKClawServer/README.md)：RKClawServer 源码。
+- [`Rockchip_RK1820_RK1828_User_Guide_ClawChips_CN.md`](./docs/Rockchip_RK1820_RK1828_User_Guide_ClawChips_CN.md)：完整 V0.7.0 中文安装、配置、使用和排障指南。
+- [`release-manifest.yaml`](./release-manifest.yaml)：固定的上游 commit 和预编译库 SHA256。
 
-当前提供了基于ModelHub部署的ASR（语音识别）/TTS（语音合成）/VLM（视觉语音大模型）等算法服务的Skill应用实例，可参考做进一步的开发。
-
-| Skill | 目录 | 功能 | 典型用途 |
-|---|---|---|---|
-| `rk-asr` | `rk-asr/` | 将音频文件转写为文本。 | 用于语音转文字、音频转录或语音识别结果获取。 |
-| `rk-tts` | `rk-tts/` | 将文本转换为音频。 | 用于文本转语音、生成音频或直接板端朗读文本。 |
-| `rk-vl` | `rk-vl/` | 基于VLM模型对图像进行自然语言的目标检测识别，支持摄像头持续监控和提醒。 | 用于从图片或摄像头中检测、监控包裹快递、老人跌倒等自然语言描述目标。 |
-| `rk-rag` | `rk-rag/` | 构建并查询知识库。 | 用于将文档导入本地向量库，并基于指定知识库进行检索问答。 |
-| `rk-meeting-watcher` | `rk-meeting-watcher/` | 实时监听会议语音，通过 ASR 转写内容，匹配配置的关键词，并在命中后发送提醒。 | 用于监听会议中的重要关键词，并及时收到提醒通知。 |
-
-## ModelHub
-
-ModelHub 是 ClawChips 面向 RK 端侧芯片的本地模型服务调度网关，用于统一管理板端可用的算法模型服务，并为 SKILL、OpenClaw 插件或其他本地应用提供稳定的调用入口。
-
-它位于应用逻辑与具体模型服务之间，负责根据设备资源与服务状态完成任务排队、模型服务拉起、健康检查、请求转发和结果查询。上层 SKILL 不需要关心某个模型是否已经启动、当前设备是否繁忙、服务端口如何分配等细节，只需要通过统一接口提交任务即可。
-
-ModelHub 支持：
-
-- 使用 YAML 配置文件描述 RK3588、RK1820/RK1828 等设备及其承载的模型服务
-- 按设备并发度和模型显存 / 内存占用进行任务调度，避免多个重模型同时抢占资源
-- 自动执行模型服务的启动、停止和健康检查命令
-- 将 HTTP 请求转发到目标模型服务，兼容 OpenAI 风格的本地模型 API
-
-典型调用链如下：
-
-```text
-┌─────────────────────┐     ┌─────────────────────┐
-│        SKILL        │     │   OpenClaw Plugin   │
-└──────────┬──────────┘     └──────────┬──────────┘
-           │                           │
-           └─────────────┬─────────────┘
-                         │
-                         ▼
-                ┌─────────────────┐
-                │    ModelHub     │
-                │ Scheduler / API │
-                └────────┬────────┘
-                         │
-       ┌─────────────────┼─────────────────┬─────────────────┐
-       │                 │                 │                 │
-       ▼                 ▼                 ▼                 ▼
-┌─────────────┐   ┌─────────────┐   ┌─────────────┐   ┌─────────────┐
-│     ASR     │   │     TTS     │   │     VLM     │   │  Embedding  │
-└─────────────┘   └─────────────┘   └─────────────┘   └─────────────┘
-```
-
-**说明:**
-- 更多安装、配置和客户端调用示例可参考 [model_hub_py](./model_hub_py/README_ZH.md)。
-- ASR/TTS/VLM等算法模型服务在ClawChips的固件中已经内置，安装环境请参考[ClawChips_Quick_Start](../ClawChips_Quick_Start.md)
-
-## 端云路由（实验）
-
-ClawChips 插件内置一个本地运行的智能路由网关，位于 OpenClaw 与多个模型后端之间。
-
-- 智能识别任务复杂度，支持任务请求自动路由到本地 / 云端
-- 支持记忆路由，持续优化路由决策
-- 支持Dashboard配置界面
-
-```text
-┌─────────────────┐     ┌──────────────────────┐               ┌─────────────────────────┐
-│    Channels     │────▶│       OpenClaw       │──────────────▶│          CLOUD          │
-│                 │     │     Gateway/App      │────────┐      │ ┌─────────────────────┐ │
-└─────────────────┘     └──────────────────────┘        │      │ │        Qwen         │ │
-                               │      ▲                 │      │ └─────────────────────┘ │
-                               │      │                 │      │ ┌─────────────────────┐ │
-                               │      │                 │      │ │        Kimi         │ │
-                               ▼      │                 │      │ └─────────────────────┘ │
-                        ┌─────────────────────┐         │      │ ┌─────────────────────┐ │
-                        │      ClawChips      │         │      │ │         GLM         │ │
-                        │     LocalRouter     │         │      │ └─────────────────────┘ │
-                        └─────────────────────┘         │      │ ┌─────────────────────┐ │
-                                                        │      │ │    OpenAI / More    │ │
-                                                        │      │ └─────────────────────┘ │
-                                                        │      └─────────────────────────┘
-                                                        │
-                                                        │      ┌─────────────────────────┐
-                                                        └─────▶│          LOCAL          │
-                                                               │      RKLLM Server       │
-                                                               └─────────────────────────┘
-```
-
-更多安装、配置和使用示例可参考 [clawchips-plugin](./clawchips-plugin/README_ZH.md)。
-
-**说明**：使用本地LLM作为OpenClaw的Provider当前还处于实验阶段，仅供体验。
-
----
-
-## Dashboard 功能
-
-网关提供一个Dashboard能够方便进行后台配置和查看统计信息，使用演示如下：
-
-![Dashboard 预览](res/dashboard.gif)
-
----
+Agent Harness、模型、RKNN3 Toolkit Lite，以及部署到 `/userdata/skills` 的板端算法资源由离线产品发布包提供，不包含在本 Git 源码仓库中。
 
 ## 安装指南
 
-### 环境要求
+ClawChips 0.7.0 支持以下三种安装方式：
 
-- RK3588+RK1828 Debian/Ubuntu操作系统
+- **烧写固件**：通过完整系统镜像进行首次部署。
+- **App Portal**：访问 `http://<设备 IP>:18090`，在应用列表中安装并启动 ClawChips。
+- **手动部署**：分别部署 RKClawServer 和 Agent Harness，适合开发和定制集成。
 
-### 快速开始
+完整的环境要求、安装、配置、验证和排障步骤请参阅 [ClawChips 使用指南](./docs/Rockchip_RK1820_RK1828_User_Guide_ClawChips_CN.md)。
 
-完整的开发板环境搭建和安装请参考《[ClawChips快速上手指南](./ClawChips_Quick_Start.md)》
+## 组件版本
+
+| 组件 | 版本 |
+| --- | --- |
+| ClawChips | 0.7.0 |
+| RKClawServer | 0.3.2（`v0.3.2-source.1`） |
+
+精确 commit 与 SHA256 记录在 [`release-manifest.yaml`](./release-manifest.yaml)。
 
 ## 诚邀开发者“一起玩出百样精彩”
-为全力支撑开发者高效开发与创新，我们特别推出专属共创支持机制：
-您可以扫描图中二维码申请RK3588+RK1828开发套件的无偿借用权益，我们将根据填写质量及适配情况，为企业和开发者提供为期一个月的套件体验机会，方便大家能够更便捷地体验ClawChips的全量能力、打磨优质技能。
 
-![报名二维码](res/baoming.png)
+为全力支撑开发者高效开发与创新，我们特别推出专属共创支持机制。
 
-## 参考项目
+您可以扫描下方二维码申请 RK3588 + RK1828 开发套件的无偿借用权益。我们将根据申请质量及适配情况，为企业和开发者提供为期一个月的套件体验机会，方便大家更便捷地体验 ClawChips 的完整能力、打磨优质技能。
 
-- [OpenClaw](https://github.com/openclaw/openclaw)
-- [EdgeClaw](https://github.com/OpenBMB/EdgeClaw)
-- [UncommonRoute](https://github.com/CommonstackAI/UncommonRoute)
-- [ClawRouter](https://github.com/BlockRunAI/ClawRouter)
-- [LLMRouter](https://github.com/ulab-uiuc/LLMRouter)
+<p align="center">
+  <img src="res/baoming.png" width="240" alt="开发套件报名二维码" />
+</p>
 
----
+## 许可证
 
-## License
-
-MIT
+ClawChips 与 RKClawServer 使用 MIT 许可证。随仓库分发的第三方源码和库保留各自的上游许可证，详见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。

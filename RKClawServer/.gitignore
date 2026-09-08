@@ -1,0 +1,13 @@
+.pyc
+__pycache__
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+!native/3rdparty/tokenizer/lib/Linux/*/libtokenizer.a
+*.egg-info/
+gateway/_native/*.so
+.DS_Store
